@@ -90,19 +90,21 @@ def message_to_dict(
     float_precision=None,
     use_integers_for_enums=False,
 ) -> dict:
+    options = {"use_integers_for_enums": use_integers_for_enums}
+    if float_precision is not None:
+        # protobuf 7 removed this option, so pass it only when asked for
+        options["float_precision"] = float_precision
     try:
         return MessageToDict(
             message,
-            float_precision=float_precision,
-            use_integers_for_enums=use_integers_for_enums,
             including_default_value_fields=including_defaults,
+            **options,
         )
     except TypeError:
         return MessageToDict(
             message,
-            float_precision=float_precision,
-            use_integers_for_enums=use_integers_for_enums,
             always_print_fields_with_no_presence=including_defaults,
+            **options,
         )
 
 

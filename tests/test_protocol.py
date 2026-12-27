@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 from requests.exceptions import ContentDecodingError, InvalidHeader
 
+from pyease_grpc import _protocol
 from pyease_grpc._protocol import (
     _HEADER_FORMAT,
     _HEADER_LENGTH,
@@ -233,6 +234,27 @@ def test_strip_multiple_bracket_keys():
     obj = {"[a.b]": 1, "[c.d]": 2, "plain": 3}
     _strip_extension_brackets(obj)
     assert set(obj.keys()) == {"a.b", "c.d", "plain"}
+
+
+# ---------------------------------------------------------------------------
+# message_to_dict
+# ---------------------------------------------------------------------------
+
+
+def test_message_to_dict_without_float_precision_option(monkeypatch):
+    # protobuf 7 removed `float_precision` from MessageToDict
+    def message_to_dict_v7(message, always_print_fields_with_no_presence=False, use_integers_for_enums=False):
+        return {"defaults": always_print_fields_with_no_presence, "enums": use_integers_for_enums}
+
+    monkeypatch.setattr(_protocol, "MessageToDict", message_to_dict_v7)
+    assert _protocol.message_to_dict(MagicMock()) == {"defaults": True, "enums": False}
+
+
+def test_message_to_dict_includes_defaults():
+    fds = make_fds("message_to_dict.proto", package="message.to.dict.v1")
+    message = load_messages(fds)["message.to.dict.v1.Request"]()
+    result = _protocol.message_to_dict(message)
+    assert len(result) == len(message.DESCRIPTOR.fields) > 0
 
 
 # ---------------------------------------------------------------------------
