@@ -1,4 +1,4 @@
-__version__ = "1.8.2"
+__version__ = "1.8.3"
 
 from .generator import main
 from .protobuf import Protobuf
