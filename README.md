@@ -1,13 +1,32 @@
-# pyease-grpc
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dipu-bd/pyease-grpc/master/.github/assets/logo-dark.svg">
+    <img alt="pyease-grpc" src="https://raw.githubusercontent.com/dipu-bd/pyease-grpc/master/.github/assets/logo-light.svg" width="440">
+  </picture>
+</p>
 
-[![Lint](https://github.com/dipu-bd/pyease-grpc/actions/workflows/lint.yml/badge.svg)](https://github.com/dipu-bd/pyease-grpc/actions/workflows/lint.yml)
-[![Release](https://github.com/dipu-bd/pyease-grpc/actions/workflows/release.yml/badge.svg)](https://github.com/dipu-bd/pyease-grpc/actions/workflows/release.yml)
-[![PyPI version](https://img.shields.io/pypi/v/pyease-grpc.svg?logo=python)](https://pypi.org/project/pyease-grpc)
-[![Python version](https://img.shields.io/pypi/pyversions/pyease-grpc.svg)](https://pypi.org/project/pyease-grpc)
-[![GitHub License](https://img.shields.io/github/license/dipu-bd/pyease-grpc)](https://github.com/dipu-bd/pyease-grpc/blob/master/LICENSE)
-[![Downloads](https://pepy.tech/badge/pyease-grpc/month)](https://pepy.tech/project/pyease-grpc)
+<p align="center">
+  <b>Call gRPC and gRPC-Web services from Python, the way you use <code>requests</code>.</b><br>
+  Load a <code>.proto</code> file, send a <code>dict</code>, get a <code>dict</code> back. No stubs to generate.
+</p>
 
-Call gRPC and gRPC-Web services from Python with an interface like `requests`. Load a `.proto` file, send a `dict`, and get a `dict` back. You don't need to generate any stubs.
+<p align="center">
+  <a href="https://pypi.org/project/pyease-grpc"><img alt="PyPI version" src="https://img.shields.io/pypi/v/pyease-grpc?color=0e8a7d"></a>
+  <a href="https://pypi.org/project/pyease-grpc"><img alt="Python version" src="https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fdipu-bd%2Fpyease-grpc%2Fmaster%2Fpyproject.toml&color=0e8a7d"></a>
+  <a href="https://github.com/dipu-bd/pyease-grpc/actions/workflows/lint.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/dipu-bd/pyease-grpc/lint.yml?branch=master&label=tests"></a>
+  <a href="https://pepy.tech/projects/pyease-grpc"><img alt="Downloads" src="https://img.shields.io/pypi/dm/pyease-grpc?color=e8912d"></a>
+  <a href="https://github.com/dipu-bd/pyease-grpc/blob/master/LICENSE"><img alt="License" src="https://img.shields.io/github/license/dipu-bd/pyease-grpc?color=16323a"></a>
+</p>
+
+<p align="center">
+  <a href="#installation">Installation</a> |
+  <a href="#load-a-service">Load a service</a> |
+  <a href="#grpc-web">gRPC-Web</a> |
+  <a href="#native-grpc">Native gRPC</a> |
+  <a href="#responses">Responses</a> |
+  <a href="#errors">Errors</a> |
+  <a href="#try-it-locally">Try it locally</a>
+</p>
 
 ```py
 from pyease_grpc import RpcSession
@@ -20,23 +39,39 @@ response = session.request(
 print(response.single["reply"])  # Hello, world!
 ```
 
-- **gRPC-Web:** unary and server streaming calls, with the headers, cookies, proxies and TLS options of `requests`.
-- **Native gRPC:** unary, server streaming, client streaming and bidirectional streaming calls.
-- **Service definitions:** from a `.proto` file, a string, or a JSON file made ahead of time.
+- **No code generation.** Point it at a `.proto` file and start calling.
+- **gRPC-Web included.** Call servers behind a gRPC-Web proxy such as Envoy, which `grpcio` alone cannot do.
+- **Plain Python data.** Requests and responses are dictionaries.
+- **Familiar options.** Headers, cookies, proxies, timeouts and TLS work as they do in `requests`.
+- **Light to ship.** Compile your `.proto` to JSON once, and your program no longer needs the compiler.
 
-New to gRPC? Read the [introduction to gRPC](https://grpc.io/docs/what-is-grpc/introduction/) first.
+| Kind of call            | gRPC-Web: `session.request` | Native gRPC: `session.call` |
+| ----------------------- | :-------------------------: | :-------------------------: |
+| Unary                   |             Yes             |             Yes             |
+| Server streaming        |             Yes             |             Yes             |
+| Client streaming        |             No              |             Yes             |
+| Bidirectional streaming |             No              |             Yes             |
+
+The gRPC-Web protocol itself has no client or bidirectional streaming. New to all this? Start with the [introduction to gRPC](https://grpc.io/docs/what-is-grpc/introduction/).
 
 ## Installation
 
-```
+```sh
 pip install pyease-grpc grpcio-tools
 ```
 
-`grpcio-tools` is needed only to read `.proto` files. If your program loads a [JSON descriptor](#use-a-json-descriptor) instead, `pip install pyease-grpc` is enough.
+`grpcio-tools` is needed only to read `.proto` files. If your program loads a [JSON descriptor](#skip-the-compiler-with-json) instead, `pip install pyease-grpc` is enough.
 
-## Load a service definition
+## Load a service
 
-The examples on this page use [`example/server/abc.proto`](https://github.com/dipu-bd/pyease-grpc/blob/master/example/server/abc.proto):
+```py
+from pyease_grpc import RpcSession
+
+session = RpcSession.from_file("example/server/abc.proto")
+```
+
+<details>
+<summary><b>See <code>abc.proto</code></b>, the service used on this page</summary>
 
 ```proto
 syntax = "proto3";
@@ -59,15 +94,12 @@ message HelloResponse {
 }
 ```
 
-Create a session from the file:
+</details>
 
-```py
-from pyease_grpc import RpcSession
+<details>
+<summary><b>The file imports other files</b></summary>
 
-session = RpcSession.from_file("example/server/abc.proto")
-```
-
-If the file imports others, list the folders to search. Include the folder of the file itself:
+List the folders to search. Include the folder of the file itself:
 
 ```py
 session = RpcSession.from_file(
@@ -76,7 +108,10 @@ session = RpcSession.from_file(
 )
 ```
 
-To load a definition from a string, use `Protobuf.from_proto`:
+</details>
+
+<details>
+<summary><b>The definition is in a string</b></summary>
 
 ```py
 from pyease_grpc import Protobuf, RpcSession
@@ -94,55 +129,37 @@ protobuf = Protobuf.from_proto(
 clock = RpcSession(protobuf)
 ```
 
-### Use a JSON descriptor
+</details>
 
-Compiling a `.proto` file takes time and needs `grpcio-tools`. You can compile it once, save the result as JSON, and ship that file with your program:
+### Skip the compiler with JSON
 
-```
+Compiling a `.proto` file takes time and needs `grpcio-tools`. Do it once, and ship the result with your program:
+
+```sh
 pyease-grpc -I example/server example/server/abc.proto --output abc_fds.json
 ```
-
-Repeat `-I` for each folder to search for imports. Without `--output`, the JSON is printed.
-
-You can also do this from Python:
 
 ```py
 from pyease_grpc import Protobuf, RpcSession
 
-Protobuf.from_file("example/server/abc.proto").save_file("abc_fds.json")
-
 session = RpcSession(Protobuf.restore_file("abc_fds.json"))
 ```
 
-If you already have the JSON as a `dict`, use `RpcSession.from_descriptor(data)`.
+Repeat `-I` for each folder to search for imports. Without `--output`, the JSON is printed. From Python, `Protobuf.from_file(...).save_file("abc_fds.json")` does the same, and `RpcSession.from_descriptor(data)` takes the JSON as a `dict`.
 
-## Call a gRPC-Web server
+## gRPC-Web
 
-Use `session.request`. gRPC-Web supports unary and server streaming calls only.
-
-**Unary**
+Pass the full address and the message to `session.request`:
 
 ```py
-from pyease_grpc import RpcSession, RpcUri
-
-session = RpcSession.from_file("example/server/abc.proto")
 response = session.request(
-    RpcUri(
-        base_url="http://localhost:8586",
-        package="pyease.sample.v1",
-        service="Greeter",
-        method="SayHello",
-    ),
+    "http://localhost:8586/pyease.sample.v1.Greeter/SayHello",
     {"name": "world"},
 )
 print(response.single["reply"])
 ```
 
-Instead of an `RpcUri`, you can pass the full address as a string, as in the first example.
-
-**Server streaming**
-
-`iter_payloads()` gives you each message as it arrives:
+For a streaming call, `iter_payloads()` gives you each message as it arrives:
 
 ```py
 response = session.request(
@@ -153,9 +170,12 @@ for payload in response.iter_payloads():
     print(payload["reply"])
 ```
 
-**Options**
+<details>
+<summary><b>Headers, timeout, cookies, proxies and TLS</b></summary>
 
-`request` also accepts `headers`, `timeout` (in seconds), `cookies`, `auth`, `proxies`, `verify` and `cert`. Apart from `timeout`, which is also sent to the server, they work as they do in `requests`. To set something for every call, change `session.session`, which is a normal `requests.Session`:
+`request` also accepts `headers`, `timeout` (in seconds), `cookies`, `auth`, `proxies`, `verify` and `cert`. Apart from `timeout`, which is also sent to the server, they work as they do in `requests`.
+
+To set something for every call, change `session.session`, which is a normal `requests.Session`:
 
 ```py
 session.session.headers["user-agent"] = "my-app/1.0"
@@ -168,49 +188,40 @@ response = session.request(
 )
 ```
 
-## Call a native gRPC server
+</details>
 
-Use `session.call`. The address is `host:port`, without `http://`.
-
-**Unary**
+<details>
+<summary><b>Build the address from its parts</b></summary>
 
 ```py
-from pyease_grpc import RpcSession, RpcUri
+from pyease_grpc import RpcUri
 
-session = RpcSession.from_file("example/server/abc.proto")
 uri = RpcUri(
-    base_url="localhost:50050",
+    base_url="http://localhost:8586",
     package="pyease.sample.v1",
     service="Greeter",
     method="SayHello",
 )
+response = session.request(uri, {"name": "world"})
+```
+
+</details>
+
+## Native gRPC
+
+Use `session.call` with an `RpcUri`. The address is `host:port`, without `http://`:
+
+```py
+from pyease_grpc import RpcUri
+
+uri = RpcUri("localhost:50050", "pyease.sample.v1", "Greeter", "SayHello")
 with session.call(uri, {"name": "world"}, timeout=10) as response:
     print(response.single["reply"])
 ```
 
 The `with` block closes the connection at the end. Without it, call `response.close()` yourself.
 
-**Server streaming**
-
-```py
-uri = RpcUri("localhost:50050", "pyease.sample.v1", "Greeter", "LotsOfReplies")
-with session.call(uri, {"name": "world"}) as response:
-    for payload in response.iter_payloads():
-        print(payload["reply"])
-```
-
-**Client streaming**
-
-Pass a list, or any other iterable, of messages:
-
-```py
-uri = RpcUri("localhost:50050", "pyease.sample.v1", "Greeter", "LotsOfGreetings")
-names = [{"name": "A"}, {"name": "B"}, {"name": "C"}]
-with session.call(uri, names) as response:
-    print(response.single["reply"])
-```
-
-**Bidirectional streaming**
+To stream messages to the server, pass a list or any other iterable. To read a stream, use `iter_payloads()`. This call does both:
 
 ```py
 uri = RpcUri("localhost:50050", "pyease.sample.v1", "Greeter", "BidiHello")
@@ -220,7 +231,32 @@ with session.call(uri, names) as response:
         print(payload["reply"])
 ```
 
-**TLS and other channel options**
+<details>
+<summary><b>Server streaming only</b></summary>
+
+```py
+uri = RpcUri("localhost:50050", "pyease.sample.v1", "Greeter", "LotsOfReplies")
+with session.call(uri, {"name": "world"}) as response:
+    for payload in response.iter_payloads():
+        print(payload["reply"])
+```
+
+</details>
+
+<details>
+<summary><b>Client streaming only</b></summary>
+
+```py
+uri = RpcUri("localhost:50050", "pyease.sample.v1", "Greeter", "LotsOfGreetings")
+names = [{"name": "A"}, {"name": "B"}, {"name": "C"}]
+with session.call(uri, names) as response:
+    print(response.single["reply"])
+```
+
+</details>
+
+<details>
+<summary><b>TLS and shared connections</b></summary>
 
 The connection is not encrypted by default. To use TLS, or to share one connection between calls, pass your own channel. Closing a response also closes its channel, so for a shared channel close only the channel, when you are done:
 
@@ -234,7 +270,9 @@ with grpc.secure_channel("grpc.example.com:443", grpc.ssl_channel_credentials())
         print(response.single["reply"])
 ```
 
-## Read the response
+</details>
+
+## Responses
 
 | Member            | What it gives you                                                       |
 | ----------------- | ----------------------------------------------------------------------- |
@@ -246,6 +284,9 @@ with grpc.secure_channel("grpc.example.com:443", grpc.ssl_channel_credentials())
 | `response`        | The `requests.Response` (gRPC-Web only).                                |
 | `channel`         | The `grpc.Channel` (native only).                                       |
 
+<details>
+<summary><b>How values are converted</b></summary>
+
 Messages follow the [Protobuf JSON format](https://protobuf.dev/programming-guides/json/):
 
 - Field names in responses are in `camelCase`. In requests you can use either `camelCase` or the original name.
@@ -255,17 +296,16 @@ Messages follow the [Protobuf JSON format](https://protobuf.dev/programming-guid
 - Fields that were not set are filled with their default. An `optional` field, a `oneof` field or a nested message that was not set is left out.
 - Unknown fields in a request are ignored.
 
-## Handle errors
+</details>
+
+## Errors
 
 An error from the server is raised as a `grpc.RpcError`. It may come when you make the call or when you read the response, so keep both inside the `try`:
 
 ```py
 import grpc
-from pyease_grpc import RpcSession, RpcUri
 
-session = RpcSession.from_file("example/server/abc.proto")
 uri = RpcUri("localhost:50050", "pyease.sample.v1", "Greeter", "SayHello")
-
 try:
     response = session.call(uri, {"name": "error"})
     print(response.single["reply"])
@@ -274,67 +314,59 @@ except grpc.RpcError as e:
     print(e.details())  # Name `error` is not supported
 ```
 
+<details>
+<summary><b>All errors</b></summary>
+
 Both kinds of call can raise:
 
-| Error                                     | Reason                                                  |
-| ----------------------------------------- | ------------------------------------------------------- |
-| `grpc.RpcError`                           | The server answered with a status other than `OK`.      |
-| `ValueError`                              | The service, method or package is not in the definition. |
-| `google.protobuf.json_format.ParseError`  | A value in the request does not fit its field.          |
+| Error                                    | Reason                                                   |
+| ---------------------------------------- | -------------------------------------------------------- |
+| `grpc.RpcError`                          | The server answered with a status other than `OK`.       |
+| `ValueError`                             | The service, method or package is not in the definition. |
+| `google.protobuf.json_format.ParseError` | A value in the request does not fit its field.           |
 
 `session.request` can also raise:
 
-| Error                                      | Reason                                                 |
-| ------------------------------------------ | ------------------------------------------------------ |
-| `requests.exceptions.HTTPError`            | The HTTP status is 400 or higher.                      |
-| `requests.exceptions.Timeout`              | The server took longer than `timeout`.                 |
-| `requests.exceptions.ConnectionError`      | The server could not be reached.                       |
-| `requests.exceptions.InvalidHeader`        | The response ended before the next message or trailer.  |
-| `requests.exceptions.ContentDecodingError` | The response ended in the middle of a message.         |
-| `NotImplementedError`                      | The response is compressed, which is not supported.    |
+| Error                                      | Reason                                                |
+| ------------------------------------------ | ----------------------------------------------------- |
+| `requests.exceptions.HTTPError`            | The HTTP status is 400 or higher.                     |
+| `requests.exceptions.Timeout`              | The server took longer than `timeout`.                |
+| `requests.exceptions.ConnectionError`      | The server could not be reached.                      |
+| `requests.exceptions.InvalidHeader`        | The response ended before the next message or trailer. |
+| `requests.exceptions.ContentDecodingError` | The response ended in the middle of a message.        |
+| `NotImplementedError`                      | The response is compressed, which is not supported.   |
 
 For `session.call`, a timeout or a failed connection is a `grpc.RpcError` with the code `DEADLINE_EXCEEDED` or `UNAVAILABLE`.
 
-## Run the example server
+</details>
 
-You need [Docker](https://docs.docker.com/get-started/get-docker/) and [uv](https://docs.astral.sh/uv/). Clone this repository, then start the server:
+## Try it locally
 
-```
-cd example
+The examples on this page call a small server that comes with the repository. To run it, you need [Docker](https://docs.docker.com/get-started/get-docker/) and [uv](https://docs.astral.sh/uv/).
+
+```sh
+git clone https://github.com/dipu-bd/pyease-grpc
+cd pyease-grpc/example
 docker compose up --build
 ```
 
-It opens two ports:
+It listens on `localhost:50050` for native gRPC, and on `http://localhost:8586` for gRPC-Web through Envoy. Then, in another terminal, run the example clients from the root of the repository:
 
-- `localhost:50050` for native gRPC
-- `http://localhost:8586` for gRPC-Web, through Envoy
-
-In another terminal, run the example clients from the root of the repository:
-
-```
-uv run python example/test.py
-uv run python example/test_call.py
+```sh
+uv run python example/test.py       # gRPC-Web
+uv run python example/test_call.py  # native gRPC
 ```
 
-`test.py` uses gRPC-Web and `test_call.py` uses native gRPC.
+## Contributing
 
-## Development
+Bug reports and pull requests are welcome on [GitHub](https://github.com/dipu-bd/pyease-grpc/issues). Set up the project and run the same checks as CI:
 
-Install the package with its development tools:
-
-```
+```sh
 uv sync --all-groups
-```
-
-Run the same checks as CI:
-
-```
 uv run ruff check pyease_grpc
 uv run ruff format --check pyease_grpc
 uv run pytest
 ```
-
-Use `uv run ruff format pyease_grpc` to format the code, and `uv build` to build the package.
 
 ## License
 
