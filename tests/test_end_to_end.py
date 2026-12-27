@@ -96,6 +96,12 @@ def test_saved_descriptor_can_be_restored(greeter):
     assert set(restored.services["Greeter"]) == set(greeter.services["Greeter"])
 
 
+def test_save_keeps_custom_options(greeter):
+    files = {file["name"]: file for file in greeter.save()["file"]}
+    name_field = files["e2e_greeter.proto"]["messageType"][0]["field"][0]
+    assert name_field["options"]["pyease.e2e.common.label"] == "who"
+
+
 def test_command_line_writes_descriptor(proto_dir, tmp_path, monkeypatch):
     output = tmp_path / "out" / "greeter.json"
     monkeypatch.setattr(

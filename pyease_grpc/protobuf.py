@@ -115,7 +115,9 @@ class Protobuf(object):
     def save(self) -> dict:
         """Returns the :class:`FileDescriptorSet` of the current protobuf as JSON"""
         _protocol._ensure_fds_in_pool(self._descriptor)
-        json_output = _protocol.message_to_dict(self._descriptor)
+        # Custom options are unknown fields until the pool has them, so read the descriptor again
+        descriptor = FileDescriptorSet.FromString(self._descriptor.SerializeToString())
+        json_output = _protocol.message_to_dict(descriptor)
         _protocol._strip_extension_brackets(json_output)
         return json_output
 

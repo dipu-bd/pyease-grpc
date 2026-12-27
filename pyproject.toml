@@ -46,7 +46,7 @@ pyease-grpc = "pyease_grpc:main"
 version = {attr = "pyease_grpc.__version__"}
 
 [tool.setuptools.packages.find]
-exclude = ["tests*"]
+include = ["pyease_grpc*"]
 
 [dependency-groups]
 dev = [
